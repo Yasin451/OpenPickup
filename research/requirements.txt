@@ -1,0 +1,13 @@
+# OpenPickup Phase 1 Research & DSP/Neural Prototyping Dependencies
+# Recommended runtime: Python 3.12 (via uv)
+# Note: PyTorch (torch) is installed separately with the matching CUDA wheel
+#       (or CPU fallback) by scripts/setup_research.ps1.
+
+numpy>=1.26,<3.0
+scipy>=1.13
+soundfile>=0.12
+librosa>=0.10.2
+auraloss>=0.4.0
+matplotlib>=3.9
+requests>=2.32
+tqdm>=4.66

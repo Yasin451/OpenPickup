@@ -1,0 +1,74 @@
+{
+  "schema_version": "1.0",
+  "kind": "pickup_model",
+  "id": "acoustic_studio_mic",
+  "name": "Studio Acoustic",
+  "family": "Acoustic",
+  "author": "OpenPickup Project",
+  "license": "CC0-1.0",
+  "description": "Balanced small-diaphragm condenser mic'd acoustic tone with intimate fingerstyle warmth and open air.",
+  "map_position": {
+    "x": 0.88,
+    "y": 0.76,
+    "enabled": false
+  },
+  "pickup": {
+    "inductance_h": 1.22,
+    "resistance_ohm": 1950.0,
+    "coil_cap_pf": 95.0,
+    "eddy_damping": 0.38,
+    "default_pot_kohm": 1000.0,
+    "default_cable_pf": 250.0,
+    "low_shelf_hz": 165.0,
+    "low_shelf_db": 0.4,
+    "mid_voicing_hz": 680.0,
+    "mid_voicing_q": 0.8,
+    "mid_voicing_db": -3.4,
+    "comb_notch_hz": 1750.0,
+    "comb_notch_q": 1.7,
+    "comb_notch_db": -2.2,
+    "comb_harmonic_db": 0.0,
+    "transient_amount": 0.32,
+    "mag_saturation": 0.018,
+    "even_asymmetry": 0.01,
+    "output_level_db": -0.2,
+    "position_norm": 0.5,
+    "aperture_width": 0.0
+  },
+  "body": {
+    "type": "acoustic_dreadnought",
+    "default_mix": 0.78,
+    "air_resonance_hz": 116.0,
+    "air_resonance_q": 4.0,
+    "air_resonance_db": 4.2,
+    "modes": [
+      {
+        "freq_hz": 232.0,
+        "q": 3.9,
+        "gain_db": 3.8
+      },
+      {
+        "freq_hz": 490.0,
+        "q": 3.4,
+        "gain_db": 2.0
+      },
+      {
+        "freq_hz": 1120.0,
+        "q": 2.3,
+        "gain_db": -2.8
+      },
+      {
+        "freq_hz": 3600.0,
+        "q": 1.7,
+        "gain_db": 2.8
+      }
+    ],
+    "wood_shelf_hz": 5800.0,
+    "wood_shelf_db": 3.6
+  },
+  "neural_residual": {
+    "enabled": false,
+    "sample_rate": 48000,
+    "rtneural": null
+  }
+}

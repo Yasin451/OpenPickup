@@ -1,0 +1,135 @@
+name: Build, Validate & Release OpenPickup
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ "v*" ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate-models:
+    name: Validate .opm Models & Trademark Policy
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate all .opm files
+        run: python research/validate_opm.py models
+
+  build:
+    name: Build & Test (${{ matrix.os_name }})
+    needs: validate-models
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os_name: Windows-x64
+            runs_on: windows-latest
+            cmake_args: -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DOPENPICKUP_RTNEURAL_BACKEND=EIGEN
+            artifact_glob: build/plugin/OpenPickup_artefacts/Release
+          - os_name: macOS-Universal
+            runs_on: macos-14
+            cmake_args: -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DOPENPICKUP_RTNEURAL_BACKEND=EIGEN
+            artifact_glob: build/plugin/OpenPickup_artefacts/Release
+          - os_name: Linux-x64
+            runs_on: ubuntu-24.04
+            cmake_args: -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DOPENPICKUP_RTNEURAL_BACKEND=EIGEN
+            artifact_glob: build/plugin/OpenPickup_artefacts/Release
+
+    runs-on: ${{ matrix.runs_on }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux JUCE & Ninja dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build pkg-config \
+            libasound2-dev libfreetype-dev libfontconfig1-dev \
+            libx11-dev libxcomposite-dev libxcursor-dev libxext-dev \
+            libxinerama-dev libxrandr-dev libxrender-dev libgl1-mesa-dev
+
+      - name: Install Ninja on macOS
+        if: runner.os == 'macOS'
+        run: brew install ninja
+
+      - name: Setup MSVC Developer Environment on Windows
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Configure CMake
+        run: cmake -B build ${{ matrix.cmake_args }}
+
+      - name: Build VST3 / CLAP / AU / Standalone & Tests
+        run: cmake --build build --parallel
+
+      - name: Run Catch2 Unit & Real-Time Safety Tests
+        run: ctest --test-dir build --output-on-failure
+
+      - name: Run C++ Single-Core CPU Benchmark
+        shell: bash
+        run: |
+          if [ -f build/tests/open_pickup_cpu_bench.exe ]; then
+            ./build/tests/open_pickup_cpu_bench.exe
+          elif [ -f build/tests/open_pickup_cpu_bench ]; then
+            ./build/tests/open_pickup_cpu_bench
+          fi
+
+      - name: Run pluginval (Strictness Level 5) on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $headers = @{ "User-Agent" = "OpenPickup-CI" }
+          $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/Tracktion/pluginval/releases/latest" -Headers $headers
+          $asset = $rel.assets | Where-Object { $_.name -match 'Windows.*\.zip$' } | Select-Object -First 1
+          Invoke-WebRequest -Uri $asset.browser_download_url -OutFile pluginval.zip -UseBasicParsing
+          Expand-Archive -Path pluginval.zip -DestinationPath pluginval_bin -Force
+          $p = Start-Process -FilePath "pluginval_bin\pluginval.exe" -ArgumentList @("--strictness-level", "5", "--skip-gui-tests", "--validate", "build\plugin\OpenPickup_artefacts\Release\VST3\OpenPickup.vst3") -Wait -PassThru -NoNewWindow
+          exit $p.ExitCode
+
+      - name: Package Build Artifacts
+        shell: bash
+        run: |
+          mkdir -p dist/${{ matrix.os_name }}
+          cp -r ${{ matrix.artifact_glob }}/* dist/${{ matrix.os_name }}/
+          cp LICENSE THIRD_PARTY_NOTICES.md README.md dist/${{ matrix.os_name }}/
+
+      - name: Upload Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: OpenPickup-${{ matrix.os_name }}
+          path: dist/${{ matrix.os_name }}
+
+  release:
+    name: Create GitHub Release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-artifacts
+
+      - name: Compress Release Archives
+        run: |
+          mkdir -p archives
+          for dir in release-artifacts/*; do
+            name=$(basename "$dir")
+            (cd "$dir" && zip -r "../../archives/${name}.zip" .)
+          done
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: archives/*.zip
+          generate_release_notes: true

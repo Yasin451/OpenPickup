@@ -1,0 +1,65 @@
+# Build outputs & CMake caches
+build/
+out/
+_deps/
+CMakeUserPresets.json
+compile_commands.json
+*.obj
+*.o
+*.pdb
+*.ilk
+*.exp
+*.lib
+*.dll
+*.exe
+*.vst3/
+*.clap
+*.component/
+*.so
+*.dylib
+
+# IDE & OS artifacts
+.vs/
+.vscode/
+.idea/
+*.suo
+*.user
+*.sln
+*.vcxproj*
+.DS_Store
+Thumbs.db
+
+# Python research environment & caches
+research/.venv/
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Local planning notes (keep private)
+project_plan.md
+
+# Datasets & audio binaries (never commit raw datasets or CC BY-NC benchmark audio)
+datasets/*
+!datasets/user_di/
+datasets/user_di/*
+!datasets/user_di/README.md
+*.wav
+!demos/
+!demos/*.wav
+*.flac
+*.mp3
+*.ogg
+*.zip
+*.tar.gz
+*.7z
+
+# Research outputs & checkpoints (generated locally)
+research/outputs/
+research/checkpoints/
+*.pt
+*.pth
+*.onnx
