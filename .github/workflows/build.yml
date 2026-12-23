@@ -36,7 +36,7 @@ jobs:
             cmake_args: '-G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_POLICY_VERSION_MINIMUM=3.5" -DOPENPICKUP_RTNEURAL_BACKEND=EIGEN'
             artifact_glob: build/plugin/OpenPickup_artefacts/Release
           - os_name: macOS-Universal
-            runs_on: macos-14
+            runs_on: macos-latest
             cmake_args: '-G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_POLICY_VERSION_MINIMUM=3.5" -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DOPENPICKUP_RTNEURAL_BACKEND=EIGEN'
             artifact_glob: build/plugin/OpenPickup_artefacts/Release
           - os_name: Linux-x64
