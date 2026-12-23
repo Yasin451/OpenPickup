@@ -10,6 +10,30 @@ Licensed under **GNU GPLv3**. 100% clean-room physics + open-licensed (**CC BY 4
 
 ---
 
+## Download & Install (No Coding Required)
+
+> **Do NOT use `Code → Download ZIP`** (that only downloads C++ source code). Download the ready-to-run installer or plugin bundle from the **[Latest Releases Page](https://github.com/Yasin451/OpenPickup/releases/latest)**:
+
+### Windows (64-bit — VST3, CLAP & Standalone ASIO App)
+- **Easiest (1-Click Installer):** Download **`OpenPickup-Setup-Windows-x64.exe`**, double-click it, and follow **Next → Next → Install**.
+  - Automatically installs `VST3` (`C:\Program Files\Common Files\VST3\`), `CLAP` (`C:\Program Files\Common Files\CLAP\`), and the **Standalone ASIO app** to your Start Menu.
+- **Portable (No Installer):** Download **`OpenPickup-Windows-x64.zip`**, extract it, run `Standalone\OpenPickup.exe` directly or copy `VST3\OpenPickup.vst3` into `C:\Program Files\Common Files\VST3\`.
+
+### macOS (Apple Silicon + Intel Universal — VST3, AU, CLAP & Standalone)
+- **Easiest (1-Click Installer):** Download **`OpenPickup-Installer-macOS-Universal.pkg`** and double-click to install VST3, Audio Unit (Logic Pro / GarageBand), CLAP, and `OpenPickup.app` into `/Applications`.
+- **Portable:** Download **`OpenPickup-macOS-Universal.zip`** and copy the bundles into `/Library/Audio/Plug-Ins/{VST3,Components,CLAP}/`.
+- *Note (macOS Gatekeeper): Because OpenPickup is free open-source software without a paid Apple notarization certificate, if macOS warns about an unidentified developer, right-click the installer/app → **Open** (or allow it in System Settings → Privacy & Security).*
+
+### Linux (x64 — VST3, CLAP & Standalone)
+- Download **`OpenPickup-Linux-x64.zip`**, extract it, and run `./install.sh` (installs to `~/.vst3`, `~/.clap`, and `~/.local/bin/OpenPickup`).
+
+### Quick Start Inside Your DAW (REAPER, Cubase, Ableton, Logic, FL Studio)
+1. Place **OpenPickup FIRST** in your guitar track's FX chain — right **before** your amp simulator / pedals.
+2. In the top **`FROM`** strip, select your real guitar's pickup type (`Humbucker`, `Single`, or `P90`) and switch position (`NECK`, `MID`, or `BRIDGE`) — or leave **`Default`** for transparent shaping.
+3. Pick any target pickup (e.g. **`'62 S-Neck Glass`** or **`'52 T-Bridge Twang`**) or load a Factory Preset from the top OLED browser!
+
+---
+
 ## Key Features
 
 1. **Studio Preset Browser (17 Factory + Unlimited User Presets) & Standalone `Hear Myself` Monitor**

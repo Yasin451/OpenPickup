@@ -33,18 +33,21 @@ jobs:
         include:
           - os_name: Windows-x64
             runs_on: windows-latest
-            cmake_args: -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DOPENPICKUP_RTNEURAL_BACKEND=EIGEN
+            cmake_args: '-G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_POLICY_VERSION_MINIMUM=3.5" -DOPENPICKUP_RTNEURAL_BACKEND=EIGEN'
             artifact_glob: build/plugin/OpenPickup_artefacts/Release
           - os_name: macOS-Universal
             runs_on: macos-14
-            cmake_args: -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DOPENPICKUP_RTNEURAL_BACKEND=EIGEN
+            cmake_args: '-G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_POLICY_VERSION_MINIMUM=3.5" -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DOPENPICKUP_RTNEURAL_BACKEND=EIGEN'
             artifact_glob: build/plugin/OpenPickup_artefacts/Release
           - os_name: Linux-x64
             runs_on: ubuntu-24.04
-            cmake_args: -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DOPENPICKUP_RTNEURAL_BACKEND=EIGEN
+            cmake_args: '-G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_POLICY_VERSION_MINIMUM=3.5" -DOPENPICKUP_RTNEURAL_BACKEND=EIGEN'
             artifact_glob: build/plugin/OpenPickup_artefacts/Release
 
     runs-on: ${{ matrix.runs_on }}
+    env:
+      CMAKE_POLICY_VERSION_MINIMUM: "3.5"
+
     steps:
       - uses: actions/checkout@v4
 
@@ -95,18 +98,80 @@ jobs:
           $p = Start-Process -FilePath "pluginval_bin\pluginval.exe" -ArgumentList @("--strictness-level", "5", "--skip-gui-tests", "--validate", "build\plugin\OpenPickup_artefacts\Release\VST3\OpenPickup.vst3") -Wait -PassThru -NoNewWindow
           exit $p.ExitCode
 
-      - name: Package Build Artifacts
+      - name: Build 1-Click Windows Installer (.exe)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $iscc = Get-Command iscc -ErrorAction SilentlyContinue
+          if (-not $iscc) {
+            $candidate = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+            if (Test-Path $candidate) { $isccPath = $candidate }
+          } else {
+            $isccPath = $iscc.Source
+          }
+          if ($isccPath) {
+            New-Item -ItemType Directory -Force -Path "dist\installers" | Out-Null
+            $artifactsAbs = (Resolve-Path "build\plugin\OpenPickup_artefacts\Release").Path
+            $outAbs = (Resolve-Path "dist\installers").Path
+            & $isccPath "/DAppVersion=0.1.0" "/DArtifactsDir=$artifactsAbs" "/DOutputDir=$outAbs" "installer\OpenPickup.iss"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          } else {
+            Write-Warning "Inno Setup (ISCC.exe) not found on runner; skipping .exe installer."
+          }
+
+      - name: Build 1-Click macOS Installer (.pkg)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          mkdir -p pkgroot/Library/Audio/Plug-Ins/VST3 \
+                   pkgroot/Library/Audio/Plug-Ins/Components \
+                   pkgroot/Library/Audio/Plug-Ins/CLAP \
+                   pkgroot/Applications \
+                   dist/installers
+          cp -R build/plugin/OpenPickup_artefacts/Release/VST3/OpenPickup.vst3 pkgroot/Library/Audio/Plug-Ins/VST3/
+          cp -R build/plugin/OpenPickup_artefacts/Release/AU/OpenPickup.component pkgroot/Library/Audio/Plug-Ins/Components/
+          cp -R build/plugin/OpenPickup_artefacts/Release/CLAP/OpenPickup.clap pkgroot/Library/Audio/Plug-Ins/CLAP/
+          cp -R build/plugin/OpenPickup_artefacts/Release/Standalone/OpenPickup.app pkgroot/Applications/
+          pkgbuild \
+            --root pkgroot \
+            --identifier org.openpickup.installer \
+            --version "0.1.0" \
+            --install-location / \
+            dist/installers/OpenPickup-Installer-macOS-Universal.pkg
+
+      - name: Package Portable Build Artifacts
         shell: bash
         run: |
           mkdir -p dist/${{ matrix.os_name }}
           cp -r ${{ matrix.artifact_glob }}/* dist/${{ matrix.os_name }}/
           cp LICENSE THIRD_PARTY_NOTICES.md README.md dist/${{ matrix.os_name }}/
+          if [ "${{ runner.os }}" = "Linux" ]; then
+            cat << 'EOF' > dist/${{ matrix.os_name }}/install.sh
+          #!/usr/bin/env bash
+          set -e
+          mkdir -p "$HOME/.vst3" "$HOME/.clap" "$HOME/.local/bin"
+          cp -r VST3/OpenPickup.vst3 "$HOME/.vst3/"
+          cp CLAP/OpenPickup.clap "$HOME/.clap/"
+          cp Standalone/OpenPickup "$HOME/.local/bin/OpenPickup"
+          chmod +x "$HOME/.local/bin/OpenPickup"
+          echo "OpenPickup installed to ~/.vst3, ~/.clap, and ~/.local/bin/OpenPickup!"
+          EOF
+            chmod +x dist/${{ matrix.os_name }}/install.sh
+          fi
 
-      - name: Upload Artifacts
+      - name: Upload Portable Artifacts
         uses: actions/upload-artifact@v4
         with:
           name: OpenPickup-${{ matrix.os_name }}
           path: dist/${{ matrix.os_name }}
+
+      - name: Upload 1-Click Installer
+        if: runner.os == 'Windows' || runner.os == 'macOS'
+        uses: actions/upload-artifact@v4
+        with:
+          name: OpenPickup-Installer-${{ matrix.os_name }}
+          path: dist/installers/*
+          if-no-files-found: warn
 
   release:
     name: Create GitHub Release
@@ -120,16 +185,20 @@ jobs:
         with:
           path: release-artifacts
 
-      - name: Compress Release Archives
+      - name: Collect Installers & Compress Portable Archives
         run: |
-          mkdir -p archives
-          for dir in release-artifacts/*; do
-            name=$(basename "$dir")
-            (cd "$dir" && zip -r "../../archives/${name}.zip" .)
+          mkdir -p release-files
+          for dir in release-artifacts/OpenPickup-Windows-x64 release-artifacts/OpenPickup-macOS-Universal release-artifacts/OpenPickup-Linux-x64; do
+            if [ -d "$dir" ]; then
+              name=$(basename "$dir")
+              (cd "$dir" && zip -r "../../release-files/${name}.zip" .)
+            fi
           done
+          find release-artifacts/OpenPickup-Installer-* -type f \( -name "*.exe" -o -name "*.pkg" \) -exec cp {} release-files/ \; 2>/dev/null || true
+          ls -lh release-files/
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          files: archives/*.zip
+          files: release-files/*
           generate_release_notes: true
